@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Notaku — Aplikasi Catatan Pribadi</title>
+<meta name="description" content="Notaku adalah aplikasi catatan web yang simpel, cepat, dan elegan. Simpan, kelola, dan export catatanmu kapan saja."/>
+<meta name="author" content="Notaku"/>
+<!-- Favicon inline SVG -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231a1a1a'/><text y='.9em' font-size='65' x='12'>📓</text></svg>"/>
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap"/>
+<!-- Icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+<!-- jsPDF for real PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { height: 100%; font-size: 16px; }
+body { height: 100%; font-family: 'DM Sans', sans-serif; background: var(--bg3); color: var(--txt1); transition: background .25s, color .25s; }
+
+/* ═══════════════════════════════════════════
+   THEME VARIABLES
+═══════════════════════════════════════════ */
+:root {
+  --bg1: #ffffff;
+  --bg2: #f7f6f3;
+  --bg3: #ede9e2;
+  --txt1: #1a1a1a;
+  --txt2: #555555;
+  --txt3: #999999;
+  --bdr: rgba(0,0,0,0.10);
+  --bdr2: rgba(0,0,0,0.20);
+  --acc: #1a1a1a;
+  --acc-fg: #f5f0e8;
+  --card: #ffffff;
+  --modal-bg: rgba(0,0,0,0.40);
+  --danger: #A32D2D;
+  --danger-bg: #FCEBEB;
+  --shadow: 0 4px 24px rgba(0,0,0,.08);
+}
+.dark {
+  --bg1: #1c1c1e;
+  --bg2: #2c2c2e;
+  --bg3: #111111;
+  --txt1: #f0ede8;
+  --txt2: #aaaaaa;
+  --txt3: #666666;
+  --bdr: rgba(255,255,255,0.10);
+  --bdr2: rgba(255,255,255,0.22);
+  --acc: #f0ede8;
+  --acc-fg: #1a1a1a;
+  --card: #2c2c2e;
+  --modal-bg: rgba(0,0,0,0.65);
+  --danger: #f07070;
+  --danger-bg: #3a1a1a;
+  --shadow: 0 4px 24px rgba(0,0,0,.4);
+}
+
+/* ═══════════════════════════════════════════
+   LAYOUT WRAPPER
+═══════════════════════════════════════════ */
+.app-wrapper {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ════════════ AUTH PAGE ════════════ */
+#auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: var(--bg3);
+}
+.auth-card {
+  background: var(--bg1);
+  border: .5px solid var(--bdr);
+  border-radius: 20px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.auth-header {
+  padding: 2rem 2rem 1.5rem;
+  border-bottom: .5px solid var(--bdr);
+  text-align: center;
+}
+.auth-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 1.5rem;
+}
+.auth-logo-icon {
+  width: 40px; height: 40px;
+  background: var(--acc);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+}
+.auth-logo-icon i { color: var(--acc-fg); font-size: 20px; }
+.auth-logo-name { font-family: 'Instrument Serif', serif; font-size: 26px; color: var(--txt1); }
+.auth-tabs {
+  display: flex;
+  background: var(--bg2);
+  border-radius: 10px;
+  padding: 3px;
+}
+.auth-tab {
+  flex: 1;
+  padding: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 8px;
+  color: var(--txt3);
+  font-family: 'DM Sans', sans-serif;
+  transition: all .2s;
+}
+.auth-tab.active {
+  background: var(--bg1);
+  color: var(--txt1);
+  border: .5px solid var(--bdr);
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+}
+.auth-body { padding: 1.75rem 2rem; }
+.auth-panel { display: none; }
+.auth-panel.active { display: block; }
+.field { margin-bottom: 1rem; }
+.field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--txt3);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  margin-bottom: 5px;
+}
+.field input {
+  width: 100%;
+  padding: 10px 13px;
+  font-size: 14px;
+  font-family: 'DM Sans', sans-serif;
+  border: .5px solid var(--bdr2);
+  border-radius: 9px;
+  background: var(--bg1);
+  color: var(--txt1);
+  outline: none;
+  transition: border .15s, box-shadow .15s;
+}
+.field input:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(26,26,26,.07);
+}
+.dark .field input:focus { box-shadow: 0 0 0 3px rgba(240,237,232,.07); }
+.name-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn-primary {
+  width: 100%;
+  padding: 11px;
+  background: var(--acc);
+  color: var(--acc-fg);
+  border: none;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  margin-top: .25rem;
+  transition: opacity .15s, transform .1s;
+}
+.btn-primary:hover { opacity: .85; }
+.btn-primary:active { transform: scale(.98); }
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 1.2rem 0;
+  color: var(--txt3);
+  font-size: 12px;
+}
+.auth-divider::before, .auth-divider::after {
+  content: '';
+  flex: 1;
+  height: .5px;
+  background: var(--bdr);
+}
+.btn-google {
+  width: 100%;
+  padding: 10px;
+  background: var(--bg1);
+  color: var(--txt1);
+  border: .5px solid var(--bdr2);
+  border-radius: 9px;
+  font-size: 13px;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition: background .15s, border-color .15s;
+}
+.btn-google:hover { background: var(--bg2); }
+.auth-hint {
+  font-size: 12px;
+  color: var(--txt3);
+  text-align: center;
+  margin-top: 1rem;
+}
+.auth-hint span {
+  color: var(--txt1);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.auth-alert {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 1rem;
+  display: none;
+  align-items: center;
+  gap: 7px;
+}
+.auth-alert.show { display: flex; }
+.auth-alert.error { background: var(--danger-bg); color: var(--danger); }
+.auth-alert.success { background: #EAF3DE; color: #3B6D11; }
+.dark .auth-alert.success { background: #1a3a10; color: #7bc557; }
+
+/* ════════════ MAIN APP ════════════ */
+#main-app { display: none; flex-direction: column; min-height: 100vh; }
+#main-app.visible { display: flex; }
+
+/* TOPBAR */
+.topbar {
+  background: var(--bg1);
+  border-bottom: .5px solid var(--bdr);
+  padding: 0 1.5rem;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  transition: background .2s;
+}
+.topbar-logo { display: flex; align-items: center; gap: 8px; text-decoration: none; }
+.topbar-logo-icon {
+  width: 30px; height: 30px;
+  background: var(--acc);
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+}
+.topbar-logo-icon i { color: var(--acc-fg); font-size: 15px; }
+.topbar-logo-name { font-family: 'Instrument Serif', serif; font-size: 20px; color: var(--txt1); }
+.topbar-right { display: flex; align-items: center; gap: 6px; }
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  background: var(--bg2);
+  border: .5px solid var(--bdr);
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--txt3);
+  cursor: pointer;
+  min-width: 160px;
+  transition: border-color .15s;
+}
+.search-box:hover { border-color: var(--bdr2); }
+.icon-btn {
+  background: none;
+  border: .5px solid transparent;
+  border-radius: 9px;
+  padding: 6px 8px;
+  cursor: pointer;
+  color: var(--txt2);
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.icon-btn:hover { background: var(--bg2); border-color: var(--bdr); color: var(--txt1); }
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 4px;
+  border: .5px solid var(--bdr);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: background .15s;
+  position: relative;
+}
+.user-chip:hover { background: var(--bg2); }
+.avatar {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: var(--acc);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--acc-fg);
+  flex-shrink: 0;
+}
+.user-name { font-size: 13px; font-weight: 500; color: var(--txt1); }
+
+/* MAIN LAYOUT */
+.main-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  height: calc(100vh - 54px);
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 210px;
+  background: var(--bg1);
+  border-right: .5px solid var(--bdr);
+  padding: .85rem .75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  transition: background .2s;
+}
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--txt2);
+  cursor: pointer;
+  transition: background .15s, color .15s;
+  user-select: none;
+}
+.sidebar-item:hover { background: var(--bg2); color: var(--txt1); }
+.sidebar-item.active { background: var(--bg2); color: var(--txt1); font-weight: 500; }
+.sidebar-item i { font-size: 16px; flex-shrink: 0; }
+.sidebar-section {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--txt3);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  padding: 12px 10px 4px;
+  margin-top: 4px;
+}
+.tag-count {
+  background: var(--bg3);
+  border-radius: 20px;
+  font-size: 11px;
+  padding: 1px 7px;
+  color: var(--txt3);
+  margin-left: auto;
+}
+
+/* CONTENT */
+.content {
+  flex: 1;
+  padding: 1.5rem;
+  overflow-y: auto;
+  background: var(--bg3);
+  transition: background .2s;
+}
+.content-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+.content-title { font-size: 20px; font-weight: 500; color: var(--txt1); }
+.btn-new {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 15px;
+  background: var(--acc);
+  color: var(--acc-fg);
+  border: none;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: opacity .15s, transform .1s;
+}
+.btn-new:hover { opacity: .85; }
+.btn-new:active { transform: scale(.97); }
+
+/* NOTES GRID */
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+}
+.note-card {
+  background: var(--card);
+  border: .5px solid var(--bdr);
+  border-radius: 14px;
+  padding: 1rem;
+  cursor: pointer;
+  transition: border-color .15s, transform .15s, box-shadow .15s;
+  position: relative;
+  min-height: 135px;
+  display: flex;
+  flex-direction: column;
+}
+.note-card:hover {
+  border-color: var(--bdr2);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.note-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 20px;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  width: fit-content;
+}
+.tag-Personal { background: #EAF3DE; color: #3B6D11; }
+.tag-Kerja { background: #E6F1FB; color: #185FA5; }
+.tag-Ide { background: #FAEEDA; color: #854F0B; }
+.tag-Penting { background: #FCEBEB; color: #A32D2D; }
+.dark .tag-Personal { background: #1a3a10; color: #7bc557; }
+.dark .tag-Kerja { background: #0d2a4a; color: #6aabf7; }
+.dark .tag-Ide { background: #3a2400; color: #f0b04a; }
+.dark .tag-Penting { background: #3a1010; color: #f07070; }
+
+.note-title { font-size: 13.5px; font-weight: 500; color: var(--txt1); margin-bottom: 5px; line-height: 1.4; }
+.note-preview {
+  font-size: 12px;
+  color: var(--txt2);
+  line-height: 1.55;
+  flex: 1;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.note-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.note-date { font-size: 11px; color: var(--txt3); }
+.note-actions {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.note-card:hover .note-actions { opacity: 1; }
+.note-actions button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--txt3);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  transition: background .1s, color .1s;
+}
+.note-actions button:hover { background: var(--bg2); color: var(--txt1); }
+.reminder-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: #E6F1FB;
+  color: #185FA5;
+  margin-top: 5px;
+  width: fit-content;
+}
+.dark .reminder-badge { background: #0d2a4a; color: #6aabf7; }
+
+/* EMPTY STATE */
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--txt3);
+  grid-column: 1 / -1;
+}
+.empty-state i { font-size: 40px; margin-bottom: .75rem; display: block; }
+.empty-state p { font-size: 14px; line-height: 1.6; }
+
+/* TRASH BAR */
+.trash-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--bg2);
+  border: .5px solid var(--bdr);
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+  font-size: 12.5px;
+  color: var(--txt2);
+  flex-wrap: wrap;
+}
+.trash-bar-btns { display: flex; gap: 6px; margin-left: auto; }
+.btn-sm {
+  padding: 5px 11px;
+  font-size: 12px;
+  font-family: 'DM Sans', sans-serif;
+  border-radius: 7px;
+  cursor: pointer;
+  border: .5px solid var(--bdr2);
+  background: none;
+  color: var(--txt2);
+  transition: background .15s;
+}
+.btn-sm:hover { background: var(--bg1); }
+.btn-sm.danger { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+.btn-sm.danger:hover { opacity: .85; }
+
+/* ════════════ OVERLAYS & MODALS ════════════ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  padding: 1rem;
+}
+.overlay-anim {
+  animation: fadeIn .18s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* EDITOR */
+.editor-modal {
+  background: var(--bg1);
+  border: .5px solid var(--bdr);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.18);
+  animation: slideUp .2s ease;
+}
+@keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.editor-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: .5px solid var(--bdr);
+}
+.editor-topbar input {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 500;
+  font-family: 'Instrument Serif', serif;
+  border: none;
+  background: transparent;
+  color: var(--txt1);
+  outline: none;
+}
+.editor-topbar input::placeholder { color: var(--txt3); }
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 12px;
+  border-bottom: .5px solid var(--bdr);
+  background: var(--bg2);
+  flex-wrap: wrap;
+}
+.tb-btn {
+  background: none;
+  border: .5px solid transparent;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-family: 'DM Sans', sans-serif;
+  color: var(--txt2);
+  min-width: 30px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .1s;
+}
+.tb-btn:hover { background: var(--bg1); border-color: var(--bdr); color: var(--txt1); }
+.tb-sep { width: .5px; height: 18px; background: var(--bdr); margin: 0 3px; flex-shrink: 0; }
+.editor-body { flex: 1; overflow-y: auto; padding: 14px 16px; background: var(--bg1); }
+.editor-area {
+  min-height: 180px;
+  outline: none;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--txt1);
+  font-family: 'DM Sans', sans-serif;
+  word-break: break-word;
+}
+.editor-area:empty::before {
+  content: attr(data-placeholder);
+  color: var(--txt3);
+  pointer-events: none;
+}
+.editor-area ul, .editor-area ol { padding-left: 1.4rem; margin: 4px 0; }
+.editor-area li { margin: 3px 0; }
+.editor-area b, .editor-area strong { font-weight: 600; }
+
+.editor-footer {
+  padding: 11px 14px;
+  border-top: .5px solid var(--bdr);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--bg1);
+}
+.tag-select, .reminder-input {
+  padding: 6px 9px;
+  font-size: 12.5px;
+  font-family: 'DM Sans', sans-serif;
+  border: .5px solid var(--bdr2);
+  border-radius: 8px;
+  background: var(--bg1);
+  color: var(--txt1);
+  outline: none;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+.tag-select:focus, .reminder-input:focus { border-color: var(--acc); }
+.reminder-input { flex: 1; min-width: 150px; }
+.editor-actions { display: flex; gap: 7px; margin-left: auto; }
+.btn-cancel {
+  padding: 7px 14px;
+  background: none;
+  color: var(--txt2);
+  border: .5px solid var(--bdr2);
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: background .15s;
+}
+.btn-cancel:hover { background: var(--bg2); }
+.btn-save {
+  padding: 7px 16px;
+  background: var(--acc);
+  color: var(--acc-fg);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.btn-save:hover { opacity: .82; }
+
+/* EXPORT MODAL */
+.small-modal {
+  background: var(--bg1);
+  border: .5px solid var(--bdr);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 360px;
+  padding: 1.5rem;
+  box-shadow: 0 20px 60px rgba(0,0,0,.18);
+  animation: slideUp .2s ease;
+}
+.small-modal h3 { font-size: 16px; font-weight: 500; color: var(--txt1); margin-bottom: .2rem; }
+.small-modal .sub { font-size: 12.5px; color: var(--txt3); margin-bottom: 1.25rem; }
+.export-opt { display: flex; flex-direction: column; gap: 9px; margin-bottom: 1.25rem; }
+.export-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: .5px solid var(--bdr);
+  border-radius: 11px;
+  background: var(--bg2);
+  cursor: pointer;
+  color: var(--txt1);
+  font-family: 'DM Sans', sans-serif;
+  transition: border-color .15s, background .15s;
+  text-align: left;
+}
+.export-btn:hover { border-color: var(--bdr2); background: var(--bg3); }
+.export-btn i { font-size: 22px; flex-shrink: 0; }
+.export-btn .el-title { font-weight: 500; font-size: 13px; margin-bottom: 1px; }
+.export-btn .el-sub { font-size: 11.5px; color: var(--txt3); }
+
+/* SEARCH MODAL */
+.search-modal {
+  background: var(--bg1);
+  border: .5px solid var(--bdr);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  overflow: hidden;
+  animation: slideUp .2s ease;
+}
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: .5px solid var(--bdr);
+}
+.search-input-wrap i { font-size: 18px; color: var(--txt3); flex-shrink: 0; }
+.search-input-wrap input {
+  flex: 1;
+  font-size: 15px;
+  font-family: 'DM Sans', sans-serif;
+  border: none;
+  background: transparent;
+  color: var(--txt1);
+  outline: none;
+}
+.search-input-wrap input::placeholder { color: var(--txt3); }
+.search-results {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: .5rem;
+}
+.search-result-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background .15s;
+}
+.search-result-item:hover { background: var(--bg2); }
+.sr-title { font-size: 13.5px; font-weight: 500; color: var(--txt1); margin-bottom: 2px; }
+.sr-preview { font-size: 12px; color: var(--txt2); }
+.search-empty { text-align: center; padding: 2rem; color: var(--txt3); font-size: 13px; }
+
+/* USER MENU DROPDOWN */
+.user-menu {
+  position: absolute;
+  top: 48px;
+  right: 1.5rem;
+  background: var(--bg1);
+  border: .5px solid var(--bdr);
+  border-radius: 12px;
+  padding: .5rem;
+  min-width: 200px;
+  box-shadow: var(--shadow);
+  z-index: 300;
+  animation: slideUp .15s ease;
+}
+.user-menu-header {
+  padding: .6rem .75rem .8rem;
+  border-bottom: .5px solid var(--bdr);
+  margin-bottom: .4rem;
+}
+.um-name { font-size: 13px; font-weight: 500; color: var(--txt1); }
+.um-email { font-size: 11.5px; color: var(--txt3); margin-top: 1px; }
+.um-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--txt2);
+  cursor: pointer;
+  transition: background .15s;
+}
+.um-item:hover { background: var(--bg2); color: var(--txt1); }
+.um-item.danger:hover { background: var(--danger-bg); color: var(--danger); }
+
+/* TOAST */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
+  background: var(--acc);
+  color: var(--acc-fg);
+  padding: 9px 20px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 9999;
+  opacity: 0;
+  transition: opacity .25s, transform .25s;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  box-shadow: 0 4px 20px rgba(0,0,0,.2);
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ════════════ RESPONSIVE ════════════ */
+@media (max-width: 680px) {
+  .sidebar { display: none; }
+  .notes-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .content { padding: 1rem; }
+  .user-name { display: none; }
+  .search-box { min-width: unset; }
+  .search-box span { display: none; }
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bdr2); border-radius: 4px; }
+</style>
+</head>
+
+<body>
+<div class="app-wrapper">
+
+  <!-- ══════════════ AUTH PAGE ══════════════ -->
+  <div id="auth-page">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">
+          <div class="auth-logo-icon"><i class="ti ti-notebook"></i></div>
+          <span class="auth-logo-name">Notaku</span>
+        </div>
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Masuk</button>
+          <button class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Daftar</button>
+        </div>
+      </div>
+      <div class="auth-body">
+        <!-- LOGIN -->
+        <div class="auth-panel active" id="panel-login">
+          <div class="auth-alert error" id="login-err"><i class="ti ti-alert-circle"></i><span id="login-err-msg"></span></div>
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="login-email" placeholder="nama@gmail.com" autocomplete="email"/>
+          </div>
+          <div class="field">
+            <label>Kata Sandi</label>
+            <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"/>
+          </div>
+          <button class="btn-primary" onclick="doLogin()">Masuk ke Notaku</button>
+          <div class="auth-divider">atau</div>
+          <button class="btn-google" onclick="doGoogleLogin()">
+            <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+            Lanjutkan dengan Google
+          </button>
+          <p class="auth-hint">Belum punya akun? <span onclick="switchAuthTab('register')">Daftar sekarang</span></p>
+        </div>
+        <!-- REGISTER -->
+        <div class="auth-panel" id="panel-register">
+          <div class="auth-alert error" id="reg-err"><i class="ti ti-alert-circle"></i><span id="reg-err-msg"></span></div>
+          <div class="name-row">
+            <div class="field"><label>Nama Depan</label><input type="text" id="reg-fname" placeholder="Budi"/></div>
+            <div class="field"><label>Nama Belakang</label><input type="text" id="reg-lname" placeholder="Santoso"/></div>
+          </div>
+          <div class="field">
+            <label>Alamat Gmail</label>
+            <input type="email" id="reg-email" placeholder="nama@gmail.com" autocomplete="email"/>
+          </div>
+          <div class="field">
+            <label>Kata Sandi</label>
+            <input type="password" id="reg-pass" placeholder="Minimal 8 karakter" autocomplete="new-password" onkeydown="if(event.key==='Enter')doRegister()"/>
+          </div>
+          <button class="btn-primary" onclick="doRegister()">Buat Akun Gratis</button>
+          <div class="auth-divider">atau</div>
+          <button class="btn-google" onclick="doGoogleLogin()">
+            <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+            Daftar dengan Google
+          </button>
+          <p class="auth-hint">Sudah punya akun? <span onclick="switchAuthTab('login')">Masuk di sini</span></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ MAIN APP ══════════════ -->
+  <div id="main-app">
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <a class="topbar-logo" href="#">
+        <div class="topbar-logo-icon"><i class="ti ti-notebook"></i></div>
+        <span class="topbar-logo-name">Notaku</span>
+      </a>
+      <div class="topbar-right">
+        <div class="search-box" onclick="openSearchModal()">
+          <i class="ti ti-search"></i>
+          <span>Cari catatan...</span>
+        </div>
+        <button class="icon-btn" id="dm-btn" onclick="toggleDark()" title="Mode gelap / terang">
+          <i class="ti ti-moon"></i>
+        </button>
+        <div class="user-chip" onclick="toggleUserMenu()" id="user-chip">
+          <div class="avatar" id="top-avatar">AF</div>
+          <span class="user-name" id="top-username">Affan</span>
+          <i class="ti ti-chevron-down" style="font-size:13px;color:var(--txt3)"></i>
+        </div>
+      </div>
+    </header>
+
+    <!-- USER MENU -->
+    <div class="user-menu" id="user-menu" style="display:none">
+      <div class="user-menu-header">
+        <div class="um-name" id="um-name">Affan</div>
+        <div class="um-email" id="um-email">affan@gmail.com</div>
+      </div>
+      <div class="um-item" onclick="toggleDark()"><i class="ti ti-moon"></i>Ganti Tema</div>
+      <div class="um-item" onclick="exportAllTxt()"><i class="ti ti-download"></i>Export Semua (TXT)</div>
+      <div class="um-item danger" onclick="doLogout()"><i class="ti ti-logout"></i>Keluar</div>
+    </div>
+
+    <!-- MAIN LAYOUT -->
+    <div class="main-layout">
+      <!-- SIDEBAR -->
+      <nav class="sidebar">
+        <div class="sidebar-item active" id="si-semua" onclick="setFilter('semua',this)"><i class="ti ti-layout-grid"></i>Semua Catatan</div>
+        <div class="sidebar-item" id="si-bintang" onclick="setFilter('bintang',this)"><i class="ti ti-star"></i>Berbintang</div>
+        <div class="sidebar-item" id="si-reminder" onclick="setFilter('reminder',this)"><i class="ti ti-bell"></i>Pengingat</div>
+        <div class="sidebar-item" id="si-sampah" onclick="setFilter('sampah',this)"><i class="ti ti-trash"></i>Sampah</div>
+        <div class="sidebar-section">Label</div>
+        <div class="sidebar-item" onclick="setFilter('Personal',this)">
+          <i class="ti ti-tag" style="color:#3B6D11"></i>Personal
+          <span class="tag-count" id="c-Personal">0</span>
+        </div>
+        <div class="sidebar-item" onclick="setFilter('Kerja',this)">
+          <i class="ti ti-tag" style="color:#185FA5"></i>Kerja
+          <span class="tag-count" id="c-Kerja">0</span>
+        </div>
+        <div class="sidebar-item" onclick="setFilter('Ide',this)">
+          <i class="ti ti-tag" style="color:#854F0B"></i>Ide
+          <span class="tag-count" id="c-Ide">0</span>
+        </div>
+        <div class="sidebar-item" onclick="setFilter('Penting',this)">
+          <i class="ti ti-tag" style="color:#A32D2D"></i>Penting
+          <span class="tag-count" id="c-Penting">0</span>
+        </div>
+      </nav>
+
+      <!-- CONTENT -->
+      <main class="content">
+        <div class="content-header">
+          <span class="content-title" id="view-title">Semua Catatan</span>
+          <button class="btn-new" onclick="openEditor(null)"><i class="ti ti-plus"></i>Catatan Baru</button>
+        </div>
+        <div id="trash-bar-wrap"></div>
+        <div class="notes-grid" id="notes-grid"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ══════════════ EDITOR OVERLAY ══════════════ -->
+  <div class="overlay overlay-anim" id="editor-overlay" style="display:none" onclick="overlayClick(event,'editor-overlay')">
+    <div class="editor-modal" onclick="event.stopPropagation()">
+      <div class="editor-topbar">
+        <button class="icon-btn" onclick="closeEditor()"><i class="ti ti-arrow-left"></i></button>
+        <input type="text" id="e-title" placeholder="Judul catatan..."/>
+        <button class="icon-btn" onclick="exportCurrentNote()" title="Export catatan ini ke PDF" style="color:#E53935"><i class="ti ti-file-type-pdf"></i></button>
+      </div>
+      <div class="toolbar">
+        <button class="tb-btn" onmousedown="fmt(event,'bold')" title="Bold"><b>B</b></button>
+        <button class="tb-btn" onmousedown="fmt(event,'italic')" title="Italic"><i>I</i></button>
+        <button class="tb-btn" onmousedown="fmt(event,'underline')" title="Garis bawah"><u>U</u></button>
+        <button class="tb-btn" onmousedown="fmt(event,'strikeThrough')" title="Coret"><s>S</s></button>
+        <div class="tb-sep"></div>
+        <button class="tb-btn" onmousedown="fmt(event,'insertUnorderedList')" title="List poin"><i class="ti ti-list"></i></button>
+        <button class="tb-btn" onmousedown="fmt(event,'insertOrderedList')" title="List angka"><i class="ti ti-list-numbers"></i></button>
+        <button class="tb-btn" onmousedown="insertCheck(event)" title="Checklist"><i class="ti ti-checkbox"></i></button>
+        <div class="tb-sep"></div>
+        <button class="tb-btn" onmousedown="fmt(event,'justifyLeft')" title="Rata kiri"><i class="ti ti-align-left"></i></button>
+        <button class="tb-btn" onmousedown="fmt(event,'justifyCenter')" title="Rata tengah"><i class="ti ti-align-center"></i></button>
+        <button class="tb-btn" onmousedown="fmt(event,'removeFormat')" title="Hapus format"><i class="ti ti-clear-formatting"></i></button>
+      </div>
+      <div class="editor-body">
+        <div class="editor-area" id="e-body" contenteditable="true" data-placeholder="Tulis catatan di sini..."></div>
+      </div>
+      <div class="editor-footer">
+        <select class="tag-select" id="e-tag">
+          <option>Personal</option>
+          <option>Kerja</option>
+          <option>Ide</option>
+          <option>Penting</option>
+        </select>
+        <input type="datetime-local" class="reminder-input" id="e-reminder" title="Atur pengingat"/>
+        <div class="editor-actions">
+          <button class="btn-cancel" onclick="closeEditor()">Batal</button>
+          <button class="btn-save" onclick="saveNote()"><i class="ti ti-device-floppy" style="margin-right:4px"></i>Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ EXPORT OVERLAY ══════════════ -->
+  <div class="overlay overlay-anim" id="export-overlay" style="display:none" onclick="overlayClick(event,'export-overlay')">
+    <div class="small-modal" onclick="event.stopPropagation()">
+      <h3><i class="ti ti-file-export" style="margin-right:7px"></i>Export Catatan</h3>
+      <p class="sub" id="export-note-lbl">—</p>
+      <div class="export-opt">
+        <button class="export-btn" onclick="doExportPDF()">
+          <i class="ti ti-file-type-pdf" style="color:#E53935"></i>
+          <div><div class="el-title">Download PDF</div><div class="el-sub">File .pdf asli, bisa dibuka di mana saja</div></div>
+        </button>
+        <button class="export-btn" onclick="doExportTXT()">
+          <i class="ti ti-file-text" style="color:#1565C0"></i>
+          <div><div class="el-title">Download TXT</div><div class="el-sub">File teks plain catatan ini</div></div>
+        </button>
+      </div>
+      <button class="btn-cancel" style="width:100%;text-align:center" onclick="closeExport()">Tutup</button>
+    </div>
+  </div>
+
+  <!-- ══════════════ SEARCH OVERLAY ══════════════ -->
+  <div class="overlay overlay-anim" id="search-overlay" style="display:none" onclick="overlayClick(event,'search-overlay')">
+    <div class="search-modal" onclick="event.stopPropagation()">
+      <div class="search-input-wrap">
+        <i class="ti ti-search"></i>
+        <input type="text" id="search-input" placeholder="Cari judul atau isi catatan..." oninput="doSearch()" autocomplete="off"/>
+        <button class="icon-btn" onclick="closeOverlay('search-overlay')"><i class="ti ti-x"></i></button>
+      </div>
+      <div class="search-results" id="search-results">
+        <div class="search-empty">Ketik untuk mencari catatan...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast">
+    <i class="ti ti-check"></i>
+    <span id="toast-msg"></span>
+  </div>
+
+</div><!-- .app-wrapper -->
+
+<!-- ══════════════ JAVASCRIPT ══════════════ -->
+<script>
+'use strict';
+
+/* ─── jsPDF ─── */
+const { jsPDF } = window.jspdf;
+
+/* ─── STATE ─── */
+let isDark = false;
+let currentFilter = 'semua';
+let editingId = null;
+let exportingId = null;
+let nextId = 1;
+let currentUser = null;
+let notes = [];
+let userMenuOpen = false;
+
+/* ─── STORAGE HELPERS ─── */
+function storageKey(k) { return 'notaku_' + (currentUser ? currentUser.email : 'guest') + '_' + k; }
+function saveNotes() { localStorage.setItem(storageKey('notes'), JSON.stringify(notes)); localStorage.setItem(storageKey('nextId'), nextId); }
+function loadNotes() {
+  try {
+    const n = localStorage.getItem(storageKey('notes'));
+    notes = n ? JSON.parse(n) : getSampleNotes();
+    nextId = parseInt(localStorage.getItem(storageKey('nextId')) || '10');
+  } catch(e) { notes = getSampleNotes(); nextId = 10; }
+}
+function getSampleNotes() {
+  return [
+    {id:1,title:'Selamat Datang di Notaku! 🎉',body:'<p>Halo! Ini adalah catatan pertamamu. Kamu bisa <b>edit</b>, <i>format</i>, dan kelola semua catatanmu di sini.</p><ul><li>Buat catatan baru dengan tombol + di kanan atas</li><li>Klik kartu untuk mengedit</li><li>Hover kartu untuk aksi cepat</li></ul>',tag:'Personal',date:todayStr(),star:true,trash:false,reminder:''},
+    {id:2,title:'Tips Menggunakan Notaku',body:'<ol><li>Gunakan <b>label</b> untuk mengorganisir catatan</li><li>Tambahkan <b>pengingat</b> untuk catatan penting</li><li>Export catatan ke <b>PDF</b> atau <b>TXT</b></li><li>Aktifkan <b>mode gelap</b> di tombol bulan atas</li></ol>',tag:'Penting',date:todayStr(),star:false,trash:false,reminder:''},
+    {id:3,title:'Ide Catatan Baru',body:'<p>Gunakan catatan ini untuk menyimpan ide-ide kreatifmu. Tidak ada batasan!</p>',tag:'Ide',date:todayStr(),star:false,trash:false,reminder:''},
+  ];
+}
+function todayStr() { return new Date().toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}); }
+
+/* ─── AUTH ─── */
+function switchAuthTab(t) {
+  document.getElementById('tab-login').classList.toggle('active', t==='login');
+  document.getElementById('tab-register').classList.toggle('active', t==='register');
+  document.getElementById('panel-login').classList.toggle('active', t==='login');
+  document.getElementById('panel-register').classList.toggle('active', t==='register');
+  ['login-err','reg-err'].forEach(id => document.getElementById(id).classList.remove('show'));
+}
+function showAuthErr(id, msg) {
+  const el = document.getElementById(id);
+  document.getElementById(id+'-msg').textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+function getUsers() { try { return JSON.parse(localStorage.getItem('notaku_users') || '[]'); } catch(e){ return []; } }
+function saveUsers(u) { localStorage.setItem('notaku_users', JSON.stringify(u)); }
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  if (!email || !pass) { showAuthErr('login-err','Email dan kata sandi harus diisi.'); return; }
+  if (!email.includes('@')) { showAuthErr('login-err','Format email tidak valid.'); return; }
+  const users = getUsers();
+  const user = users.find(u => u.email === email && u.pass === pass);
+  if (!user) { showAuthErr('login-err','Email atau kata sandi salah.'); return; }
+  loginSuccess(user);
+}
+function doRegister() {
+  const fname = document.getElementById('reg-fname').value.trim();
+  const lname = document.getElementById('reg-lname').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-pass').value;
+  if (!fname || !email || !pass) { showAuthErr('reg-err','Semua kolom wajib diisi.'); return; }
+  if (!email.toLowerCase().endsWith('@gmail.com')) { showAuthErr('reg-err','Gunakan alamat Gmail (@gmail.com).'); return; }
+  if (pass.length < 8) { showAuthErr('reg-err','Kata sandi minimal 8 karakter.'); return; }
+  const users = getUsers();
+  if (users.find(u => u.email === email)) { showAuthErr('reg-err','Email sudah terdaftar. Silakan masuk.'); return; }
+  const user = { fname, lname, email, pass, joined: new Date().toISOString() };
+  users.push(user);
+  saveUsers(users);
+  loginSuccess(user);
+}
+function doGoogleLogin() {
+  // Simulasi Google login — dalam produksi gunakan Firebase Auth atau Google OAuth
+  const email = prompt('Simulasi Google Login\nMasukkan email Gmail kamu:','');
+  if (!email) return;
+  if (!email.toLowerCase().endsWith('@gmail.com')) { alert('Gunakan alamat Gmail (@gmail.com).'); return; }
+  const fname = email.split('@')[0];
+  const users = getUsers();
+  let user = users.find(u => u.email === email);
+  if (!user) {
+    user = { fname, lname:'', email, pass:'google_oauth', joined: new Date().toISOString() };
+    users.push(user);
+    saveUsers(users);
+  }
+  loginSuccess(user);
+}
+function loginSuccess(user) {
+  currentUser = user;
+  localStorage.setItem('notaku_session', JSON.stringify(user));
+  loadNotes();
+  showApp(user);
+}
+function doLogout() {
+  saveNotes();
+  localStorage.removeItem('notaku_session');
+  currentUser = null;
+  notes = [];
+  document.getElementById('user-menu').style.display = 'none';
+  document.getElementById('main-app').classList.remove('visible');
+  document.getElementById('auth-page').style.display = 'flex';
+  toast('Berhasil keluar. Sampai jumpa!');
+}
+function checkSession() {
+  try {
+    const s = localStorage.getItem('notaku_session');
+    if (s) { const user = JSON.parse(s); loginSuccess(user); return; }
+  } catch(e) {}
+  document.getElementById('auth-page').style.display = 'flex';
+}
+function showApp(user) {
+  document.getElementById('auth-page').style.display = 'none';
+  document.getElementById('main-app').classList.add('visible');
+  const initials = (user.fname[0] + (user.lname ? user.lname[0] : '')).toUpperCase();
+  const displayName = user.fname + (user.lname ? ' ' + user.lname : '');
+  document.getElementById('top-avatar').textContent = initials;
+  document.getElementById('top-username').textContent = user.fname;
+  document.getElementById('um-name').textContent = displayName;
+  document.getElementById('um-email').textContent = user.email;
+  setFilter('semua', document.getElementById('si-semua'));
+}
+
+/* ─── DARK MODE ─── */
+function toggleDark() {
+  isDark = !isDark;
+  document.body.classList.toggle('dark', isDark);
+  document.getElementById('dm-btn').innerHTML = isDark ? '<i class="ti ti-sun"></i>' : '<i class="ti ti-moon"></i>';
+  document.getElementById('dm-btn').title = isDark ? 'Mode terang' : 'Mode gelap';
+  localStorage.setItem('notaku_dark', isDark ? '1' : '0');
+}
+function loadDarkPref() { if (localStorage.getItem('notaku_dark') === '1') toggleDark(); }
+
+/* ─── USER MENU ─── */
+function toggleUserMenu() {
+  userMenuOpen = !userMenuOpen;
+  document.getElementById('user-menu').style.display = userMenuOpen ? 'block' : 'none';
+}
+document.addEventListener('click', (e) => {
+  if (userMenuOpen && !document.getElementById('user-chip').contains(e.target) && !document.getElementById('user-menu').contains(e.target)) {
+    userMenuOpen = false;
+    document.getElementById('user-menu').style.display = 'none';
+  }
+});
+
+/* ─── FILTER ─── */
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.sidebar-item').forEach(x => x.classList.remove('active'));
+  if (el) el.classList.add('active');
+  const titles = {semua:'Semua Catatan', bintang:'Berbintang ⭐', reminder:'Dengan Pengingat 🔔', sampah:'Sampah 🗑️'};
+  document.getElementById('view-title').textContent = titles[f] || f;
+  render();
+}
+function getFiltered() {
+  if (currentFilter === 'semua')    return notes.filter(n => !n.trash);
+  if (currentFilter === 'bintang')  return notes.filter(n => n.star && !n.trash);
+  if (currentFilter === 'reminder') return notes.filter(n => n.reminder && !n.trash);
+  if (currentFilter === 'sampah')   return notes.filter(n => n.trash);
+  return notes.filter(n => n.tag === currentFilter && !n.trash);
+}
+
+/* ─── RENDER ─── */
+function stripHtml(h) {
+  return h.replace(/<br\s*\/?>/gi,'\n').replace(/<\/li>/gi,'\n').replace(/<[^>]+>/g,'')
+    .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&nbsp;/g,' ')
+    .replace(/\n+/g,'\n').trim();
+}
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fmtR(r) {
+  if (!r) return '';
+  const d = new Date(r);
+  return d.toLocaleDateString('id-ID',{day:'numeric',month:'short'}) + ' ' +
+         d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+}
+
+function render() {
+  updateCounts();
+  const grid = document.getElementById('notes-grid');
+  const tbw  = document.getElementById('trash-bar-wrap');
+  const list  = getFiltered();
+
+  if (currentFilter === 'sampah' && list.length) {
+    tbw.innerHTML = `<div class="trash-bar">
+      <i class="ti ti-info-circle"></i>
+      <span style="flex:1">Catatan di sampah akan dihapus permanen jika dihapus.</span>
+      <div class="trash-bar-btns">
+        <button class="btn-sm" onclick="restoreAll()"><i class="ti ti-restore" style="margin-right:4px"></i>Pulihkan Semua</button>
+        <button class="btn-sm danger" onclick="deleteAll()"><i class="ti ti-trash-x" style="margin-right:4px"></i>Hapus Semua</button>
+      </div>
+    </div>`;
+  } else { tbw.innerHTML = ''; }
+
+  if (!list.length) {
+    const emptyMsg = currentFilter === 'sampah'
+      ? '<i class="ti ti-mood-smile"></i><p>Sampah kosong.<br>Tidak ada catatan yang dihapus.</p>'
+      : '<i class="ti ti-notes-off"></i><p>Belum ada catatan di sini.<br>Klik <b>+ Catatan Baru</b> untuk mulai!</p>';
+    grid.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(n => {
+    const prev = stripHtml(n.body).slice(0, 90) + (stripHtml(n.body).length > 90 ? '…' : '');
+    const rem  = n.reminder ? `<div class="reminder-badge"><i class="ti ti-bell" style="font-size:10px"></i>${fmtR(n.reminder)}</div>` : '';
+    let actions = '';
+    if (currentFilter === 'sampah') {
+      actions = `
+        <button onclick="restore(event,${n.id})" title="Pulihkan"><i class="ti ti-restore"></i></button>
+        <button onclick="permDel(event,${n.id})" title="Hapus permanen" style="color:var(--danger)"><i class="ti ti-trash-x"></i></button>`;
+    } else {
+      actions = `
+        <button onclick="openExport(event,${n.id})" title="Export PDF" style="color:#E53935"><i class="ti ti-file-type-pdf"></i></button>
+        <button onclick="toggleStar(event,${n.id})" title="${n.star?'Hapus bintang':'Beri bintang'}">
+          <i class="ti ti-star${n.star?'-filled':''}" style="${n.star?'color:#BA7517':''}"></i>
+        </button>
+        <button onclick="moveTrash(event,${n.id})" title="Pindah ke sampah"><i class="ti ti-trash"></i></button>`;
+    }
+    return `<div class="note-card" onclick="${currentFilter==='sampah'?'':('openEditor('+n.id+')')}">
+      <span class="note-tag tag-${n.tag}">${n.tag}</span>
+      <div class="note-title">${esc(n.title)}</div>
+      <div class="note-preview">${esc(prev)}</div>
+      ${rem}
+      <div class="note-footer">
+        <span class="note-date">${n.date}</span>
+        <div class="note-actions">${actions}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateCounts() {
+  ['Personal','Kerja','Ide','Penting'].forEach(t => {
+    const el = document.getElementById('c-'+t);
+    if (el) el.textContent = notes.filter(n => n.tag===t && !n.trash).length;
+  });
+}
+
+/* ─── EDITOR ─── */
+function openEditor(id) {
+  editingId = id;
+  if (id) {
+    const n = notes.find(x => x.id === id);
+    if (!n) return;
+    document.getElementById('e-title').value = n.title;
+    document.getElementById('e-body').innerHTML = n.body;
+    document.getElementById('e-tag').value = n.tag;
+    document.getElementById('e-reminder').value = n.reminder || '';
+  } else {
+    document.getElementById('e-title').value = '';
+    document.getElementById('e-body').innerHTML = '';
+    document.getElementById('e-tag').value = 'Personal';
+    document.getElementById('e-reminder').value = '';
+  }
+  document.getElementById('editor-overlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('e-title').focus(), 60);
+}
+function closeEditor() {
+  document.getElementById('editor-overlay').style.display = 'none';
+}
+function fmt(ev, cmd) {
+  ev.preventDefault();
+  document.execCommand(cmd, false, null);
+  document.getElementById('e-body').focus();
+}
+function insertCheck(ev) {
+  ev.preventDefault();
+  document.execCommand('insertHTML', false, '<ul style="list-style:none;padding-left:0"><li>☐ </li></ul>');
+  document.getElementById('e-body').focus();
+}
+function saveNote() {
+  const t   = document.getElementById('e-title').value.trim() || 'Catatan Tanpa Judul';
+  const b   = document.getElementById('e-body').innerHTML;
+  const tag = document.getElementById('e-tag').value;
+  const rem = document.getElementById('e-reminder').value;
+  const now = todayStr();
+  if (editingId) {
+    const n = notes.find(x => x.id === editingId);
+    if (n) { n.title=t; n.body=b; n.tag=tag; n.reminder=rem; n.date=now; }
+  } else {
+    notes.unshift({id:nextId++, title:t, body:b, tag, date:now, star:false, trash:false, reminder:rem});
+  }
+  saveNotes();
+  closeEditor();
+  render();
+  toast('Catatan berhasil disimpan!');
+}
+
+/* ─── CARD ACTIONS ─── */
+function toggleStar(ev, id) {
+  ev.stopPropagation();
+  const n = notes.find(x => x.id===id);
+  if (n) { n.star = !n.star; saveNotes(); render(); toast(n.star?'Ditandai bintang ⭐':'Bintang dihapus'); }
+}
+function moveTrash(ev, id) {
+  ev.stopPropagation();
+  const n = notes.find(x => x.id===id);
+  if (n) { n.trash=true; saveNotes(); render(); toast('Dipindah ke Sampah 🗑️'); }
+}
+function restore(ev, id) {
+  ev.stopPropagation();
+  const n = notes.find(x => x.id===id);
+  if (n) { n.trash=false; saveNotes(); render(); toast('Catatan dipulihkan ✓'); }
+}
+function permDel(ev, id) {
+  ev.stopPropagation();
+  if (!confirm('Hapus catatan ini secara permanen? Tindakan ini tidak bisa dibatalkan.')) return;
+  notes = notes.filter(x => x.id !== id);
+  saveNotes(); render();
+  toast('Catatan dihapus permanen');
+}
+function restoreAll() {
+  notes.forEach(n => { if (n.trash) n.trash = false; });
+  saveNotes(); render(); toast('Semua catatan dipulihkan ✓');
+}
+function deleteAll() {
+  if (!confirm('Hapus SEMUA catatan di sampah secara permanen?')) return;
+  notes = notes.filter(n => !n.trash);
+  saveNotes(); render(); toast('Sampah dikosongkan 🗑️');
+}
+
+/* ─── EXPORT SINGLE NOTE ─── */
+function openExport(ev, id) {
+  ev.stopPropagation();
+  exportingId = id;
+  const n = notes.find(x => x.id===id);
+  if (!n) return;
+  document.getElementById('export-note-lbl').textContent = '📄 ' + n.title;
+  document.getElementById('export-overlay').style.display = 'flex';
+}
+function exportCurrentNote() {
+  const t   = document.getElementById('e-title').value.trim() || 'Catatan';
+  const b   = document.getElementById('e-body').innerHTML;
+  const tag = document.getElementById('e-tag').value;
+  const rem = document.getElementById('e-reminder').value;
+  window._editorSnap = {title:t, body:b, tag, reminder:rem, date:todayStr()};
+  exportingId = '__editor__';
+  document.getElementById('export-note-lbl').textContent = '📄 ' + t;
+  document.getElementById('export-overlay').style.display = 'flex';
+}
+function closeExport() {
+  document.getElementById('export-overlay').style.display = 'none';
+  exportingId = null;
+}
+function getNoteForExport() {
+  if (exportingId === '__editor__') return window._editorSnap;
+  return notes.find(x => x.id === exportingId);
+}
+
+/* ─── PDF EXPORT (jsPDF) ─── */
+function doExportPDF() {
+  const n = getNoteForExport();
+  if (!n) { closeExport(); return; }
+
+  const doc = new jsPDF({unit:'mm', format:'a4', orientation:'portrait'});
+  const PW = doc.internal.pageSize.getWidth();
+  const PH = doc.internal.pageSize.getHeight();
+  const ML=20, MR=20, MT=24;
+  const TW = PW - ML - MR;
+  let y = MT;
+
+  // Header bar
+  doc.setFillColor(26,26,26);
+  doc.roundedRect(ML, y-5, TW, 13, 3, 3, 'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(7);
+  doc.setTextColor(245,240,232);
+  doc.text('NOTAKU — CATATAN PRIBADI', ML+5, y+2.8);
+  doc.setTextColor(180,170,160);
+  doc.text(new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}), PW-MR-4, y+2.8, {align:'right'});
+  y += 17;
+
+  // Tag badge
+  const tagBg = {Personal:[234,243,222],Kerja:[230,241,251],Ide:[250,238,218],Penting:[252,235,235]};
+  const tagFg = {Personal:[59,109,17],Kerja:[24,95,165],Ide:[133,79,11],Penting:[163,45,45]};
+  const tb = tagBg[n.tag]||[240,240,240];
+  const tf = tagFg[n.tag]||[60,60,60];
+  doc.setFillColor(tb[0],tb[1],tb[2]);
+  doc.roundedRect(ML, y, 24, 6, 2, 2, 'F');
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(7);
+  doc.setTextColor(tf[0],tf[1],tf[2]);
+  doc.text(n.tag.toUpperCase(), ML+12, y+4, {align:'center'});
+  y += 10;
+
+  // Title
+  doc.setFont('times','bold');
+  doc.setFontSize(22);
+  doc.setTextColor(20,20,20);
+  doc.splitTextToSize(n.title, TW).forEach(line => {
+    if (y > PH-20) { doc.addPage(); y=MT; }
+    doc.text(line, ML, y); y+=10;
+  });
+  y += 1;
+
+  // Divider
+  doc.setDrawColor(220,215,208); doc.setLineWidth(0.3);
+  doc.line(ML, y, PW-MR, y); y+=5;
+
+  // Meta
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(150,145,138);
+  doc.text('Tanggal: ' + n.date, ML, y);
+  if (n.reminder) doc.text('⏰ Pengingat: ' + fmtR(n.reminder), ML+60, y);
+  y += 9;
+
+  // Body
+  doc.setFont('helvetica','normal'); doc.setFontSize(11.5); doc.setTextColor(35,35,35);
+  const cleaned = n.body
+    .replace(/<li>/gi,'• ').replace(/<\/li>/gi,'\n')
+    .replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<\/div>/gi,'\n')
+    .replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&nbsp;/g,' ')
+    .replace(/\n{3,}/g,'\n\n').trim();
+  doc.splitTextToSize(cleaned, TW).forEach(line => {
+    if (y > PH-22) { doc.addPage(); y=MT; }
+    doc.text(line, line.startsWith('• ') ? ML+3 : ML, y);
+    y += 6.8;
+  });
+
+  // Footer on every page
+  const pages = doc.internal.getNumberOfPages();
+  for (let i=1; i<=pages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(220,215,208); doc.setLineWidth(0.3);
+    doc.line(ML, PH-13, PW-MR, PH-13);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(180,170,160);
+    doc.text('Notaku — Catatan Pribadi', ML, PH-7);
+    doc.text(`Hal. ${i} / ${pages}`, PW-MR, PH-7, {align:'right'});
+  }
+
+  const fn = (n.title.replace(/[^\w\s\-]/g,'').replace(/\s+/g,'-').substring(0,40)||'catatan');
+  doc.save('Notaku-'+fn+'.pdf');
+  closeExport();
+  toast('PDF berhasil didownload! 📄');
+}
+
+/* ─── TXT EXPORT ─── */
+function doExportTXT() {
+  const n = getNoteForExport();
+  if (!n) { closeExport(); return; }
+  const exportDate = new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const content = [
+    '╔══════════════════════════════════════╗',
+    '║         NOTAKU — CATATAN PRIBADI     ║',
+    '╚══════════════════════════════════════╝',
+    '',
+    'Judul    : ' + n.title,
+    'Label    : ' + n.tag,
+    'Tanggal  : ' + n.date,
+    n.reminder ? 'Pengingat: ' + fmtR(n.reminder) : '',
+    'Export   : ' + exportDate,
+    '',
+    '═══════════════════════════════════════',
+    '',
+    stripHtml(n.body),
+    '',
+    '═══════════════════════════════════════',
+    'Dibuat dengan Notaku — notaku.app',
+  ].filter(Boolean).join('\n');
+
+  triggerDownload(new Blob([content],{type:'text/plain;charset=utf-8'}),
+    'Notaku-'+(n.title.replace(/[^\w\s\-]/g,'').replace(/\s+/g,'-').substring(0,40)||'catatan')+'.txt');
+  closeExport();
+  toast('TXT berhasil didownload! 📝');
+}
+
+function exportAllTxt() {
+  document.getElementById('user-menu').style.display = 'none';
+  userMenuOpen = false;
+  const active = notes.filter(n => !n.trash);
+  if (!active.length) { toast('Tidak ada catatan untuk diekspor.'); return; }
+  const content = active.map(n =>
+    `=== ${n.title} ===\nLabel: ${n.tag} | ${n.date}${n.reminder?' | Pengingat: '+fmtR(n.reminder):''}\n\n${stripHtml(n.body)}`
+  ).join('\n\n' + '─'.repeat(40) + '\n\n');
+  triggerDownload(new Blob([content],{type:'text/plain;charset=utf-8'}), 'Notaku-semua-catatan.txt');
+  toast('Semua catatan diekspor ke TXT! 📦');
+}
+
+function triggerDownload(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+/* ─── SEARCH ─── */
+function openSearchModal() {
+  document.getElementById('search-overlay').style.display = 'flex';
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-results').innerHTML = '<div class="search-empty">Ketik untuk mencari catatan...</div>';
+  setTimeout(() => document.getElementById('search-input').focus(), 60);
+}
+function doSearch() {
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const res = document.getElementById('search-results');
+  if (!q) { res.innerHTML = '<div class="search-empty">Ketik untuk mencari catatan...</div>'; return; }
+  const found = notes.filter(n => !n.trash && (n.title.toLowerCase().includes(q) || stripHtml(n.body).toLowerCase().includes(q)));
+  if (!found.length) { res.innerHTML = '<div class="search-empty">Tidak ada catatan yang cocok.</div>'; return; }
+  const tagColors = {Personal:'#3B6D11',Kerja:'#185FA5',Ide:'#854F0B',Penting:'#A32D2D'};
+  res.innerHTML = found.map(n => `
+    <div class="search-result-item" onclick="pickSearchResult(${n.id})">
+      <span class="note-tag tag-${n.tag}" style="margin:0;flex-shrink:0">${n.tag}</span>
+      <div>
+        <div class="sr-title">${esc(n.title)}</div>
+        <div class="sr-preview">${esc(stripHtml(n.body).slice(0,70))}${stripHtml(n.body).length>70?'…':''}</div>
+      </div>
+    </div>`).join('');
+}
+function pickSearchResult(id) {
+  closeOverlay('search-overlay');
+  openEditor(id);
+}
+
+/* ─── OVERLAY UTILS ─── */
+function overlayClick(ev, id) {
+  if (ev.target.id === id) closeOverlay(id);
+}
+function closeOverlay(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+/* ─── TOAST ─── */
+function toast(msg) {
+  document.getElementById('toast-msg').textContent = msg;
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ─── KEYBOARD SHORTCUTS ─── */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['editor-overlay','export-overlay','search-overlay'].forEach(id => {
+      if (document.getElementById(id).style.display !== 'none') closeOverlay(id);
+    });
+  }
+  if ((e.ctrlKey||e.metaKey) && e.key==='k') { e.preventDefault(); openSearchModal(); }
+  if ((e.ctrlKey||e.metaKey) && e.key==='n') { e.preventDefault(); if(document.getElementById('main-app').classList.contains('visible')) openEditor(null); }
+});
+
+/* ─── REMINDER NOTIFICATIONS ─── */
+function checkReminders() {
+  if (!currentUser || !('Notification' in window)) return;
+  const now = new Date();
+  notes.filter(n => !n.trash && n.reminder).forEach(n => {
+    const remDate = new Date(n.reminder);
+    const diff = remDate - now;
+    if (diff > 0 && diff < 60000) {
+      if (Notification.permission === 'granted') {
+        new Notification('Notaku — Pengingat', {body: n.title, icon: 'data:image/svg+xml,...'});
+      }
+    }
+  });
+}
+function requestNotifPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+/* ─── INIT ─── */
+loadDarkPref();
+checkSession();
+setInterval(checkReminders, 30000);
+requestNotifPermission();
+</script>
+
+</body>
+</html>
